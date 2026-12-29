@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Serpent · Askaton Arcade</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="emblem.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#f2f2f2;font:300 16px Inter,Arial,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+.top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;letter-spacing:.25em;font-size:13px;z-index:2}
+.top a{text-decoration:none;color:#f2f2f2;min-height:44px;display:flex;align-items:center}
+.top b{font-weight:500}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:3;background:rgba(0,0,0,.55);cursor:pointer}
+.ov[hidden]{display:none}
+.ov h1{font-weight:200;font-size:clamp(40px,11vw,72px);letter-spacing:.35em;padding-left:.35em;margin:0;text-shadow:0 0 22px rgba(255,255,255,.5)}
+.ov p{color:#9a9a9a;letter-spacing:.2em;font-size:13px;margin:10px 0}
+.ov .tap{margin-top:26px;letter-spacing:.4em;font-size:14px;animation:bl 1.4s steps(2) infinite}
+.ov .menu{display:inline-flex;align-items:center;margin-top:22px;min-height:48px;padding:0 26px;border:1px solid rgba(255,255,255,.55);border-radius:999px;color:#fff;text-decoration:none;letter-spacing:.3em;font-size:13px;padding-left:calc(26px + .3em)}
+.ov .menu:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@keyframes bl{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.ov .tap{animation:none}}
+</style></head><body>
+<div class="top"><a href="index.html">← ARCADE</a><span>SCORE <b id="sc">0</b> · BEST <b id="bs">0</b></span></div>
+<canvas id="c"></canvas>
+<div class="ov" id="ov"><div><h1 id="ttl">SERPENT</h1><p id="msg">Swipe or use arrow keys to steer. Eat the light.</p><div class="tap">TAP TO START</div><a class="menu" href="index.html" onclick="event.stopPropagation()">MAIN MENU</a></div></div>
+<script>
+{
+const cv=document.getElementById('c'),x=cv.getContext('2d'),ov=document.getElementById('ov');
+const N=20;let W,H,cell,ox,oy,dpr;
+function size(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+  const top=60,pad=16;cell=Math.floor(Math.min(W-pad*2,H-top-pad*2)/N);ox=Math.floor((W-cell*N)/2);oy=Math.floor(top+(H-top-cell*N)/2);draw()}
+let snake,dir,next,food,score,best=0,alive=false,step,acc=0,last=0;
+try{best=+localStorage.getItem('askaton_serpent')||0}catch(e){}
+document.getElementById('bs').textContent=best;
+function reset(){snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];dir={x:1,y:0};next=dir;score=0;step=130;placeFood();sc()}
+function placeFood(){do{food={x:Math.random()*N|0,y:Math.random()*N|0}}while(snake.some(s=>s.x===food.x&&s.y===food.y))}
+function sc(){document.getElementById('sc').textContent=score;document.getElementById('bs').textContent=best}
+function turn(dx,dy){if(!alive)return;if(dx===-dir.x&&dy===-dir.y)return;next={x:dx,y:dy}}
+function tick(){dir=next;const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  if(h.x<0||h.y<0||h.x>=N||h.y>=N||snake.some(s=>s.x===h.x&&s.y===h.y))return over();
+  snake.unshift(h);
+  if(h.x===food.x&&h.y===food.y){score+=10;step=Math.max(60,step-3);placeFood();sc()}else snake.pop()}
+function over(){alive=false;if(score>best){best=score;try{localStorage.setItem('askaton_serpent',best)}catch(e){}}sc();
+  document.getElementById('ttl').textContent='GAME OVER';document.querySelector('.tap').textContent='TAP TO PLAY AGAIN';document.getElementById('msg').textContent='Score '+score;ov.hidden=false}
+function draw(){x.fillStyle='#000';x.fillRect(0,0,W,H);if(!cell)return;
+  x.strokeStyle='rgba(255,255,255,.06)';x.lineWidth=1;
+  for(let i=0;i<=N;i++){x.beginPath();x.moveTo(ox+i*cell+.5,oy);x.lineTo(ox+i*cell+.5,oy+N*cell);x.stroke();x.beginPath();x.moveTo(ox,oy+i*cell+.5);x.lineTo(ox+N*cell,oy+i*cell+.5);x.stroke()}
+  x.strokeStyle='rgba(255,255,255,.45)';x.strokeRect(ox+.5,oy+.5,N*cell,N*cell);
+  if(!snake)return;
+  x.shadowColor='#fff';x.shadowBlur=18;x.fillStyle='#fff';
+  const t=performance.now()/300;x.beginPath();x.arc(ox+food.x*cell+cell/2,oy+food.y*cell+cell/2,cell*.28+Math.sin(t)*cell*.05,0,7);x.fill();
+  x.shadowBlur=10;
+  snake.forEach((s,i)=>{x.fillStyle=`rgba(255,255,255,${Math.max(.35,1-i*.03)})`;const p=cell*.12;x.fillRect(ox+s.x*cell+p,oy+s.y*cell+p,cell-p*2,cell-p*2)});
+  x.shadowBlur=0}
+function loop(t){const dt=Math.min(100,t-(last||t));last=t;if(alive){acc+=dt;while(acc>=step&&alive){acc-=step;tick()}}draw();requestAnimationFrame(loop)}
+function start(){reset();alive=true;acc=0;ov.hidden=true}
+ov.addEventListener('click',start);
+addEventListener('keydown',e=>{const k=e.key;
+  if(k==='ArrowUp'||k==='w')turn(0,-1);else if(k==='ArrowDown'||k==='s')turn(0,1);else if(k==='ArrowLeft'||k==='a')turn(-1,0);else if(k==='ArrowRight'||k==='d')turn(1,0);
+  else if((k===' '||k==='Enter')&&!alive)start();else return;e.preventDefault()});
+let sx,sy;
+addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
+addEventListener('touchmove',e=>{if(sx==null)return;const t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>24){if(Math.abs(dx)>Math.abs(dy))turn(Math.sign(dx),0);else turn(0,Math.sign(dy));sx=t.clientX;sy=t.clientY}},{passive:true});
+addEventListener('resize',size);size();requestAnimationFrame(loop);
+}
+</script>
+</body></html>
